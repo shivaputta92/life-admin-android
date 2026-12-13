@@ -49,7 +49,7 @@ The client ID is not a password and gives you no access to anyone's data. Each p
 >
 > The phone app is view-only. Keep your screen lock on, because it shows full document numbers.
 
-(The Mac steps use the repo's own README setup, driven by Claude. I have not run them on a fresh account, so test them once on your own account before sending.)
+*Note for the owner: the Mac steps use the Mac repo's README setup, driven by Claude. They have not been run on a fresh account yet, so try them once on your own account before sending this out.*
 
 ---
 
