@@ -1,0 +1,23 @@
+{
+  "name": "life-admin-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Read-only Android viewer for Life Admin (search and download)",
+  "scripts": {
+    "setup": "npx cap add android && node scripts/patch-android.mjs && npx cap sync android",
+    "sync": "npx cap sync android",
+    "build:debug": "cd android && ./gradlew assembleDebug",
+    "apk": "npm run setup && npm run build:debug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/browser": "^6.0.3",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/filesystem": "^6.0.4",
+    "@capacitor/share": "^6.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}

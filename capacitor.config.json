@@ -1,0 +1,6 @@
+{
+  "appId": "com.lifeadmin.personal",
+  "appName": "Life Admin",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

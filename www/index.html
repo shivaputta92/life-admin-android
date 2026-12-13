@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#6a45c2">
+<title>Life Admin</title>
+<style>
+:root{--bg:#efe9fb;--sf:#fff;--ink:#221c33;--mute:#6b6480;--line:#dcd2f0;--ac:#6a45c2;--acx:#e6dcfa;--warn:#a85f00;--warnx:#fdf0dc;--bad:#b3261e;--badx:#fbe4e1;--ok:#2a7a4b;--okx:#e2f3e8;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#17131f;--sf:#201b2b;--ink:#ece8f5;--mute:#a49cb8;--line:#32293f;--ac:#b79bf5;--acx:#2c2340;--warn:#e8a73f;--warnx:#33291a;--bad:#ff8f85;--badx:#3a1f1d;--ok:#6cd39a;--okx:#1b2e24}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+button,input{font:inherit;color:inherit}
+h1,h2,h3{margin:0;font-weight:650}
+header{padding:14px 16px 8px;display:flex;align-items:center;gap:10px}
+header h1{font-size:20px;flex:1}
+.logo{background:var(--ac);color:var(--bg);width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-weight:700}
+main{flex:1;overflow-y:auto;padding:4px 14px 16px;-webkit-overflow-scrolling:touch}
+nav{display:flex;background:var(--sf);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;padding:9px 2px 8px;font-size:11px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button .ic{font-size:19px;line-height:1}
+nav button.on{color:var(--ac);font-weight:650}
+.card{background:var(--sf);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.card h3{font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+.row{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .main{flex:1;min-width:0}
+.row .t{font-weight:600;overflow-wrap:anywhere}
+.row .s{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+.row .n{font-size:13px;margin-top:2px;overflow-wrap:anywhere;white-space:pre-wrap}
+.pill{font-size:12px;border-radius:99px;padding:2px 9px;white-space:nowrap;background:var(--acx);color:var(--ac);font-weight:600}
+.pill.ok{background:var(--okx);color:var(--ok)}.pill.warn{background:var(--warnx);color:var(--warn)}.pill.bad{background:var(--badx);color:var(--bad)}
+.btn{border:1px solid var(--line);background:var(--sf);border-radius:10px;padding:8px 14px;font-weight:600}
+.btn.pri{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+.btn.sm{padding:4px 10px;font-size:13px}
+input[type=text],input[type=search],input:not([type]){width:100%;border:1px solid var(--line);background:var(--sf);border-radius:12px;padding:11px 13px}
+label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+.empty{color:var(--mute);text-align:center;padding:26px 8px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px}
+.chips button{flex:none;border:1px solid var(--line);background:var(--sf);border-radius:99px;padding:5px 12px;font-size:13px}
+.chips button.on{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+.eye{background:none;border:0;font-size:15px;padding:0 4px}
+#toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 15px;border-radius:12px;font-size:13px;max-width:88%;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#toast.show{opacity:1}
+.center{text-align:center;padding:40px 18px}
+.center .logo{width:56px;height:56px;font-size:28px;border-radius:16px;margin:0 auto 14px}
+.mute{color:var(--mute)}
+</style>
+</head>
+<body>
+<header><span class="logo">✓</span><h1 id="title">Life Admin</h1><button class="btn sm" id="refresh" aria-label="Refresh">↻</button></header>
+<main id="main"></main>
+<nav id="nav"></nav>
+<div id="toast" role="status"></div>
+
+<script src="config.js" onerror="void 0"></script>
+<script>
+'use strict';
+/* Life Admin for Android: read-only search of your Google Sheet records and Google Drive.
+   Sign-in is Google's own page (OAuth with PKCE). No password or client secret is stored. */
+const CFG=Object.assign({clientId:'',redirectScheme:'com.lifeadmin.personal',sheetId:'',tab:'Records'},window.LA_CONFIG||{});
+const SCOPES='https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/spreadsheets.readonly';
+const SV=3; // bump when SCOPES change so people sign in again
+const LS={get(k,d){try{const v=localStorage.getItem('lam_'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('lam_'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('lam_'+k)}catch{}}};
+
+/* ---------- tiny DOM helper (text only, never HTML) ---------- */
+function h(tag,attrs,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}
+  for(const c of kids.flat()){if(c==null||c===false||c===0||c==='')continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+const $=id=>document.getElementById(id);
+let toastT;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),3200)}
+
+/* ---------- Google sign-in (PKCE, system browser, custom scheme redirect) ---------- */
+const cap=window.Capacitor, P=cap&&cap.Plugins||{};
+const redirectUri=()=>CFG.redirectScheme+':/oauth2redirect';
+const CID_RE=/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i;
+const baked=()=>CID_RE.test(String(CFG.clientId||'').trim()); // client ID built into the APK: people never see or paste it
+const cid=()=>String((baked()?CFG.clientId:LS.get('clientId',''))||'').trim();
+const b64url=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const rand=n=>b64url(crypto.getRandomValues(new Uint8Array(n)));
+async function startLogin(){
+  if(!CID_RE.test(cid())){toast('Enter the Google client ID first.');return}
+  const verifier=rand(48),state=rand(16);
+  const challenge=b64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+  LS.set('pkce',{verifier,state,t:Date.now()});
+  const u='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:cid(),redirect_uri:redirectUri(),response_type:'code',scope:SCOPES,
+    code_challenge:challenge,code_challenge_method:'S256',access_type:'offline',prompt:'consent',state});
+  if(P.Browser)await P.Browser.open({url:u});else location.href=u;
+}
+async function tokenCall(params){
+  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(Object.assign({client_id:cid()},params))});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error_description||j.error||('Sign-in failed ('+r.status+')'));return j}
+function saveTokens(j){const old=LS.get('tok',{});LS.set('tok',{v:SV,access:j.access_token,refresh:j.refresh_token||old.refresh,exp:Date.now()+(j.expires_in||3600)*1000-60000})}
+async function handleRedirect(url){
+  try{
+    const u=new URL(url);if(u.protocol!==CFG.redirectScheme+':')return;
+    const code=u.searchParams.get('code'),state=u.searchParams.get('state'),err=u.searchParams.get('error'),p=LS.get('pkce');
+    LS.del('pkce');try{P.Browser&&await P.Browser.close()}catch{}
+    if(err){toast('Google sign-in: '+err);return}
+    if(!code||!p||p.state!==state||Date.now()-p.t>6e5){toast('Sign-in could not be verified. Try again.');return}
+    saveTokens(await tokenCall({code,code_verifier:p.verifier,redirect_uri:redirectUri(),grant_type:'authorization_code'}));
+    toast('Signed in');await load(true);
+  }catch(e){toast(e.message)}
+}
+async function token(){
+  const t=LS.get('tok');if(!t||t.v!==SV)throw new Error('Not signed in');
+  if(Date.now()<t.exp)return t.access;
+  if(!t.refresh){LS.del('tok');throw new Error('Session ended. Sign in again.')}
+  try{saveTokens(await tokenCall({refresh_token:t.refresh,grant_type:'refresh_token'}))}catch(e){LS.del('tok');throw new Error('Session ended. Sign in again.')}
+  return LS.get('tok').access;
+}
+async function gget(url){
+  let r=await fetch(url,{headers:{Authorization:'Bearer '+await token()}});
+  if(r.status===401){const t=LS.get('tok');if(t){t.exp=0;LS.set('tok',t)}r=await fetch(url,{headers:{Authorization:'Bearer '+await token()}})}
+  if(!r.ok){let m='Google error '+r.status;try{m=(await r.json()).error.message||m}catch{}throw new Error(m)}
+  return r.json();
+}
+const signOut=()=>{const t=LS.get('tok');if(t&&t.refresh)fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(t.refresh),{method:'POST'}).catch(()=>{});LS.del('tok');LS.del('records');S.records=[];render()};
+
+/* ---------- data ---------- */
+const S={finding:false,choices:null,dlBusy:null,records:[],tab:'home',filter:'All',q:'',drive:null,driveBusy:false,hideNet:LS.get('hideNet',true),err:'',loading:false};
+const sheetIdOf=v=>{const m=String(v||'').match(/\/d\/([A-Za-z0-9_-]{20,})/);return m?m[1]:String(v||'').trim()};
+const sheetId=()=>sheetIdOf(LS.get('sheetId',CFG.sheetId));
+const tabName=()=>LS.get('tab',CFG.tab)||'Records';
+const signedIn=()=>{const t=LS.get('tok');return !!t&&t.v===SV};
+function parseRows(vals){
+  if(!vals||vals.length<2)return[];const head=vals[0].map(s=>String(s).trim());
+  return vals.slice(1).map(r=>{const o={};head.forEach((k,i)=>o[k]=r[i]==null?'':String(r[i]));return o}).filter(o=>o.title||o.id);
+}
+async function load(force){
+  S.err='';
+  if(!signedIn()){render();return}
+  if(!sheetId()){await findMySheet()}
+  if(!sheetId()){render();return}
+  S.loading=true;render();
+  try{
+    const j=await gget('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(sheetId())+'/values/'+encodeURIComponent(tabName()+'!A:M')+'?valueRenderOption=FORMATTED_VALUE');
+    S.records=parseRows(j.values);LS.set('records',S.records);LS.set('syncedAt',Date.now());
+  }catch(e){S.err=e.message;if(!S.records.length)S.records=LS.get('records',[])}
+  S.loading=false;render();
+}
+
+/* The Mac app keeps your records in a Google Sheet named like "Life Admin ...". Find it in YOUR Drive (files you own). */
+async function findSheets(){
+  const j=await gget('https://www.googleapis.com/drive/v3/files?'+new URLSearchParams({q:"mimeType='application/vnd.google-apps.spreadsheet' and name contains 'Life Admin' and 'me' in owners and trashed=false",orderBy:'modifiedTime desc',pageSize:'10',fields:'files(id,name,modifiedTime)'}));
+  return j.files||[];
+}
+async function findMySheet(){
+  S.finding=true;S.choices=null;render();
+  try{
+    const f=await findSheets();
+    if(f.length===1){LS.set('sheetId',f[0].id);LS.set('tab','Records')}
+    else S.choices=f;
+  }catch(e){S.err=e.message}
+  S.finding=false;
+  if(!sheetId())S.tab='settings';
+  render();
+}
+const sheetUrl=()=>'https://docs.google.com/spreadsheets/d/'+sheetId()+'/edit';
+
+/* ---------- download a Drive file to this phone (opens the Android share sheet: Save to Files, open in another app) ---------- */
+const driveIdOf=u=>{const m=String(u||'').match(/\/d\/([A-Za-z0-9_-]{10,})/)||String(u||'').match(/[?&]id=([A-Za-z0-9_-]{10,})/);return m?m[1]:null};
+const safeName=n=>String(n||'file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,'_').slice(0,120)||'file';
+const EXPORT={'application/vnd.google-apps.document':['application/pdf','.pdf'],'application/vnd.google-apps.spreadsheet':['application/pdf','.pdf'],'application/vnd.google-apps.presentation':['application/pdf','.pdf'],'application/vnd.google-apps.drawing':['application/pdf','.pdf']};
+const blobB64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(r.error);r.readAsDataURL(b)});
+async function downloadDrive(f){
+  const busy=f.id;if(S.dlBusy)return;S.dlBusy=busy;render();
+  try{
+    let meta=f;
+    if(!meta.name||!meta.mimeType)meta=await gget('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(f.id)+'?supportsAllDrives=true&fields=id,name,mimeType,size');
+    if(meta.mimeType==='application/vnd.google-apps.folder')throw new Error('That is a folder. Open it in Google Drive.');
+    const ex=EXPORT[meta.mimeType];
+    const url=ex?'https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(meta.id)+'/export?mimeType='+encodeURIComponent(ex[0])
+              :'https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(meta.id)+'?alt=media&supportsAllDrives=true';
+    if(meta.size&&+meta.size>40e6)throw new Error('This file is over 40 MB. Open it in Google Drive instead.');
+    const r=await fetch(url,{headers:{Authorization:'Bearer '+await token()}});
+    if(!r.ok){let m='Download failed ('+r.status+')';try{m=(await r.json()).error.message||m}catch{}throw new Error(m)}
+    const blob=await r.blob();let name=safeName(meta.name);if(ex&&!name.toLowerCase().endsWith(ex[1]))name+=ex[1];
+    if(P.Filesystem&&P.Share){
+      const w=await P.Filesystem.writeFile({path:'downloads/'+name,data:await blobB64(blob),directory:'CACHE',recursive:true});
+      try{await P.Share.share({title:name,files:[w.uri],dialogTitle:'Save or open '+name})}
+      finally{try{await P.Filesystem.deleteFile({path:'downloads/'+name,directory:'CACHE'})}catch{}}
+    }else{ // plain browser
+      const a=h('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();toast('Downloaded '+name);
+    }
+  }catch(e){if(!/cancel/i.test(e.message))toast(e.message)}
+  S.dlBusy=null;render();
+}
+const dlBtn=(id,meta)=>h('button',{class:'btn sm',disabled:S.dlBusy===id||null,onclick:()=>downloadDrive(Object.assign({id},meta||{}))},S.dlBusy===id?'Preparing…':'Download');
+const driveQ=s=>"fullText contains '"+s.replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"' and trashed = false";
+async function driveSearch(q){
+  S.driveBusy=true;S.drive=null;render();
+  try{
+    const j=await gget('https://www.googleapis.com/drive/v3/files?'+new URLSearchParams({q:driveQ(q),pageSize:'30',orderBy:'modifiedTime desc',supportsAllDrives:'true',includeItemsFromAllDrives:'true',fields:'files(id,name,mimeType,webViewLink,modifiedTime)'}));
+    S.drive=j.files||[];
+  }catch(e){S.drive=[];toast(e.message)}
+  S.driveBusy=false;render();
+}
+
+/* ---------- helpers ---------- */
+const parseDate=s=>{const m=String(s||'').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)||String(s||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!m)return null;
+  const d=m[1].length===4?new Date(+m[1],+m[2]-1,+m[3]):new Date(+m[3],+m[1]-1,+m[2]);return isNaN(d)?null:d};
+const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const daysTo=s=>{const d=parseDate(s);return d?Math.round((d-today())/864e5):null};
+const fmtDate=s=>{const d=parseDate(s);return d?d.toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'}):(s||'')};
+const money=v=>{const n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?(v||''):n.toLocaleString([],{style:'currency',currency:'USD'})};
+function dayPill(s){const n=daysTo(s);if(n==null)return null;
+  const t=n<0?Math.abs(n)+'d overdue':n===0?'Today':n+'d';return h('span',{class:'pill '+(n<0?'bad':n<=30?'warn':'ok')},t)}
+const isUrl=s=>/^https?:\/\//i.test(String(s||''));
+function openUrl(u){if(P.Browser)P.Browser.open({url:u});else window.open(u,'_blank','noopener')}
+const kind=k=>S.records.filter(r=>r.kind===k);
+const hay=r=>[r.title,r.category,r.notes,r.file].join(' ').toLowerCase();
+
+/* ---------- views ---------- */
+function recRow(r,opts){
+  const sub=[];if(r.category)sub.push(r.category);
+  if(r.kind==='expiry'&&r.date)sub.push('Expires '+fmtDate(r.date));
+  if(r.kind==='bill'){if(r.date)sub.push('Due '+fmtDate(r.date));if(r.recur&&r.recur!=='none')sub.push(r.recur)}
+  if(r.kind==='pay'&&r.date)sub.push(fmtDate(r.date));
+  const right=[];
+  if(r.kind==='expiry'||(r.kind==='bill'&&r.paid!=='TRUE'&&r.paid!=='true'&&r.paid!=='1'))right.push(dayPill(r.date));
+  if(r.kind==='bill'&&r.amount)right.push(h('div',{class:'s'},money(r.amount)));
+  return h('div',{class:'row'},h('div',{class:'main'},h('div',{class:'t'},r.title||'(untitled)'),sub.length&&h('div',{class:'s'},sub.join(' · ')),
+    r.kind==='pay'&&h('div',{class:'s'},'Gross '+money(r.gross)+' · Net '+(S.hideNet?'•••••':money(r.net))),
+    r.notes&&h('div',{class:'n'},r.notes),
+    r.file&&isUrl(r.file)&&h('div',{style:'margin-top:6px;display:flex;gap:6px'},h('button',{class:'btn sm',onclick:()=>openUrl(r.file)},'Open'),driveIdOf(r.file)&&dlBtn(driveIdOf(r.file)))),
+    right.length&&h('div',{style:'text-align:right'},right));
+}
+const section=(title,rows,empty)=>h('div',{class:'card'},title&&h('h3',{},title),rows.length?rows:h('div',{class:'empty'},empty||'Nothing here.'));
+const cats=list=>['All',...new Set(list.map(r=>r.category).filter(Boolean))];
+function chips(list){const c=cats(list);if(c.length<3)return null;if(!c.includes(S.filter))S.filter='All';
+  return h('div',{class:'chips'},c.map(x=>h('button',{class:x===S.filter?'on':'',onclick:()=>{S.filter=x;render()}},x)))}
+const sortBy=(list,key,asc=true)=>[...list].sort((a,b)=>{const x=parseDate(a[key]),y=parseDate(b[key]);return (x&&y?x-y:x?-1:y?1:0)*(asc?1:-1)});
+const filt=list=>S.filter==='All'?list:list.filter(r=>r.category===S.filter);
+
+function vHome(){
+  if(S.finding)return[h('div',{class:'empty'},'Looking for your Life Admin sheet in Google Drive…')];
+  if(!sheetId())return[h('div',{class:'card'},h('h3',{},S.choices&&S.choices.length?'Pick your sheet':'No Life Admin sheet found'),
+    h('div',{class:'s mute',style:'margin-bottom:10px'},S.choices&&S.choices.length?'More than one sheet looks right. Choose yours in Settings.':'The app looks in your own Google Drive for a sheet named “Life Admin…”. Set it up first in the Life Admin Mac app (Connections tab), then tap ↻. Or paste a link in Settings.'),
+    h('button',{class:'btn pri',onclick:()=>{S.tab='settings';render()}},'Open Settings'))];
+  if(!S.loading&&!S.err&&!S.records.length)return[h('div',{class:'card'},h('h3',{},'No records yet'),h('div',{class:'s mute'},'Your sheet has no rows yet. Add documents in the Life Admin Mac app, then tap ↻.'),h('div',{style:'margin-top:10px'},h('button',{class:'btn',onclick:()=>openUrl(sheetUrl())},'Open my sheet')))];
+  const exp=sortBy(kind('expiry'),'date').filter(r=>{const n=daysTo(r.date);return n!=null&&n<=90});
+  const bills=sortBy(kind('bill'),'date').filter(r=>!['TRUE','true','1'].includes(r.paid)&&(()=>{const n=daysTo(r.date);return n!=null&&n<=30})());
+  const pay=sortBy(kind('pay'),'date',false)[0];
+  return[section('Expiring in 90 days',exp.map(r=>recRow(r)),'Nothing expiring soon.'),
+    section('Bills due in 30 days',bills.map(r=>recRow(r)),'No bills due soon.'),
+    pay&&section('Latest paycheck',[recRow(pay)])];
+}
+const vIds=()=>[chips(kind('expiry')),section('',filt(sortBy(kind('expiry'),'date')).map(r=>recRow(r)),'No IDs or policies yet.')];
+const vBills=()=>[chips(kind('bill')),section('',filt(sortBy(kind('bill'),'date')).map(r=>recRow(r)),'No bills yet.')];
+function vPay(){const l=sortBy(kind('pay'),'date',false);
+  const yr=new Date().getFullYear(),tot=l.filter(r=>parseDate(r.date)?.getFullYear()===yr).reduce((a,r)=>({g:a.g+(parseFloat(String(r.gross).replace(/[^0-9.\-]/g,''))||0),n:a.n+(parseFloat(String(r.net).replace(/[^0-9.\-]/g,''))||0)}),{g:0,n:0});
+  return[h('div',{class:'card'},h('h3',{},yr+' totals ',h('button',{class:'eye',onclick:()=>{S.hideNet=!S.hideNet;LS.set('hideNet',S.hideNet);render()},'aria-label':'Show or hide net pay'},S.hideNet?'👁️‍🗨️':'👁')),
+    h('div',{},'Gross '+money(tot.g)+' · Net '+(S.hideNet?'•••••':money(tot.n)))),section('',l.map(r=>recRow(r)),'No paychecks yet.')]}
+const vVault=()=>[chips(kind('doc')),section('',filt([...kind('doc')].sort((a,b)=>(a.title||'').localeCompare(b.title||''))).map(r=>recRow(r)),'Vault is empty.')];
+
+function vSearch(){
+  const q=S.q.trim().toLowerCase();
+  const mine=q?S.records.filter(r=>hay(r).includes(q)):[];
+  const inp=h('input',{type:'search',placeholder:'Search records and Google Drive',value:S.q,enterkeyhint:'search',autocomplete:'off',autocapitalize:'off'});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){S.q=inp.value;if(S.q.trim())driveSearch(S.q.trim());else render()}});
+  inp.addEventListener('input',()=>{S.q=inp.value});
+  const out=[h('div',{style:'margin:4px 0 10px;display:flex;gap:8px'},inp,h('button',{class:'btn pri',onclick:()=>{S.q=inp.value;if(S.q.trim())driveSearch(S.q.trim())}},'Go'))];
+  if(!q)return[...out,h('div',{class:'empty'},'Try “passport”, “pay stub” or “insurance”.')];
+  out.push(section('Your records ('+mine.length+')',mine.map(r=>recRow(r)),'No matching records.'));
+  out.push(section('Google Drive',S.driveBusy?[h('div',{class:'empty'},'Searching Drive…')]:S.drive==null?[h('div',{class:'empty'},'Press Go to search Drive.')]:
+    S.drive.map(f=>h('div',{class:'row'},h('div',{class:'main'},h('div',{class:'t'},f.name),h('div',{class:'s'},(f.mimeType||'').split('/').pop().replace('vnd.google-apps.','Google ')+' · '+fmtDate(f.modifiedTime))),
+      h('div',{style:'display:flex;flex-direction:column;gap:6px'},f.webViewLink&&h('button',{class:'btn sm',onclick:()=>openUrl(f.webViewLink)},'Open'),f.mimeType!=='application/vnd.google-apps.folder'&&dlBtn(f.id,{name:f.name,mimeType:f.mimeType})))),'No Drive files found.'));
+  return out;
+}
+function clientBox(){
+  const inp=h('input',{value:cid(),placeholder:'Client ID (ends in .apps.googleusercontent.com)',autocapitalize:'off',autocomplete:'off',spellcheck:'false'});
+  const save=()=>{const v=inp.value.trim();if(!CID_RE.test(v)){toast('That does not look like a client ID. It starts with numbers and ends in .apps.googleusercontent.com');return false}LS.set('clientId',v);toast('Saved');return true};
+  return{inp,save,node:h('div',{},inp,h('div',{style:'margin-top:8px;display:flex;gap:8px;flex-wrap:wrap'},
+    h('button',{class:'btn sm',onclick:async()=>{try{const t=(await navigator.clipboard.readText()).trim();if(t){inp.value=t;if(CID_RE.test(t))toast('Pasted. Tap Save.');else toast('Clipboard does not hold a client ID')}else toast('Clipboard is empty')}catch{toast('Long-press the box and choose Paste')}}},'Paste from clipboard'),
+    h('button',{class:'btn sm pri',onclick:()=>{if(save())render()}},'Save')))};
+}
+function vSettings(){
+  const sid=h('input',{value:LS.get('sheetId',CFG.sheetId)||'',placeholder:'Paste a Google Sheet link or ID',autocapitalize:'off',autocomplete:'off'});
+  const tab=h('input',{value:tabName(),autocapitalize:'off'});
+  const ts=LS.get('syncedAt'),cb=baked()?null:clientBox();
+  return[
+    h('div',{class:'card'},h('h3',{},'Your records sheet'),
+      h('div',{class:'s mute',style:'margin-bottom:8px'},sheetId()?'Using the sheet below from your own Google Drive.':'Not set yet.'),
+      S.choices&&S.choices.length>1&&h('div',{style:'margin-bottom:8px'},S.choices.map(c=>h('div',{class:'row'},h('div',{class:'main'},h('div',{class:'t'},c.name),h('div',{class:'s'},'Edited '+fmtDate(c.modifiedTime))),h('button',{class:'btn sm pri',onclick:()=>{LS.set('sheetId',c.id);LS.set('tab','Records');S.choices=null;S.tab='home';load(true)}},'Use this')))),
+      !sheetId()&&S.choices&&!S.choices.length&&h('div',{class:'s',style:'margin-bottom:8px;color:var(--warn)'},'No sheet named “Life Admin…” found in your Google Drive. Set it up in the Life Admin Mac app first (Connections tab), then tap Find my sheet again.'),
+      h('button',{class:'btn pri',onclick:async()=>{LS.del('sheetId');await load(true)}},'Find my sheet again'),
+      sheetId()&&h('button',{class:'btn',style:'margin-left:8px',onclick:()=>openUrl(sheetUrl())},'Open sheet'),
+      h('label',{},'Or paste a sheet link or ID'),sid,h('label',{},'Tab name'),tab,
+      h('div',{style:'margin-top:12px'},h('button',{class:'btn',onclick:()=>{LS.set('sheetId',sheetIdOf(sid.value));LS.set('tab',tab.value.trim()||'Records');S.tab='home';load(true)}},'Save and load'))),
+    h('div',{class:'card'},h('h3',{},'Account'),h('div',{class:'s mute'},signedIn()?'Signed in to Google.':'Not signed in.'),
+      ts&&h('div',{class:'s mute'},'Last loaded '+new Date(ts).toLocaleString()),
+      h('div',{style:'margin-top:10px;display:flex;gap:8px'},signedIn()?h('button',{class:'btn',onclick:()=>{if(confirm('Sign out and clear saved records from this phone?'))signOut()}},'Sign out'):h('button',{class:'btn pri',onclick:startLogin},'Sign in with Google')),
+      !baked()&&h('label',{},'Google client ID'),!baked()&&cb.node),
+    h('div',{class:'card s mute'},'View-only. This app can search and download files in your own Google account, but it cannot change or delete anything in Google Drive or Sheets. Records are cached on this phone so they open offline; signing out clears them.')];
+}
+function vLogin(){
+  const B=baked(),cb=B?null:clientBox(),ready=CID_RE.test(cid());let n=0;
+  return h('div',{},h('div',{class:'center',style:'padding-bottom:10px'},h('div',{class:'logo'},'✓'),h('h2',{},'Life Admin'),
+    h('p',{class:'mute'},'View, search and download your own documents. View-only.')),
+    !B&&h('div',{class:'card'},h('h3',{},'Step '+(++n)+': Client ID'),
+      h('div',{class:'s mute',style:'margin-bottom:8px'},'The person who gave you this app sent a client ID. Paste it here and tap Save.'),cb.node),
+    h('div',{class:'card'},h('h3',{},B?'Sign in':'Step '+(++n)+': Sign in'),
+      h('div',{class:'s mute',style:'margin-bottom:8px'},'Use the same Google account you use with the Mac app. Google may say "Google hasn’t verified this app". Tap Advanced, then “Go to … (unsafe)”. That is expected for a private app.'),
+      h('button',{class:'btn pri',disabled:!ready,onclick:startLogin},'Sign in with Google')),
+    h('div',{class:'card'},h('h3',{},B?'Then':'Step '+(++n)+': You are in'),
+      h('div',{class:'s mute'},'The app finds the Life Admin sheet in your own Google Drive, so there is nothing to paste. Records appear on Home, IDs, Bills, Pay and Vault. Use Search to find files, and Download to save one to your phone.')));
+}
+const TABS=[['home','🏠','Home',vHome],['ids','🪪','IDs',vIds],['bills','🧾','Bills',vBills],['pay','💵','Pay',vPay],['vault','🗄️','Vault',vVault],['search','🔍','Search',vSearch],['settings','⚙️','Settings',vSettings]];
+function render(){
+  const main=$('main'),nav=$('nav');const scroll=main.scrollTop;
+  main.replaceChildren();nav.replaceChildren();
+  if(!signedIn()){main.append(vLogin());$('refresh').style.visibility='hidden';return}
+  $('refresh').style.visibility='visible';
+  for(const[k,ic,lb]of TABS)nav.append(h('button',{class:S.tab===k?'on':'',onclick:()=>{S.tab=k;S.filter='All';render();$('main').scrollTop=0}},h('span',{class:'ic'},ic),lb));
+  if(S.loading)main.append(h('div',{class:'empty'},'Loading…'));
+  if(S.err)main.append(h('div',{class:'card'},h('span',{class:'pill bad'},'Problem'),' '+S.err));
+  const v=TABS.find(t=>t[0]===S.tab)[3];
+  for(const e of[v()].flat())if(e)main.append(e);
+  main.scrollTop=scroll;
+}
+$('refresh').addEventListener('click',()=>load(true));
+if(P.App){P.App.addListener('appUrlOpen',e=>handleRedirect(e.url));
+  P.App.addListener('resume',()=>{if(signedIn()&&Date.now()-(LS.get('syncedAt')||0)>6e5)load()});
+  P.App.getLaunchUrl&&P.App.getLaunchUrl().then(r=>r&&r.url&&handleRedirect(r.url)).catch(()=>{});}
+S.records=LS.get('records',[]);
+render();if(signedIn())load();
+</script>
+</body>
+</html>

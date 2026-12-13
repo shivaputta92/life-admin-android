@@ -1,0 +1,5 @@
+node_modules/
+android/
+www/config.js
+*.apk
+__pycache__/
